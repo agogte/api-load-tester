@@ -74,7 +74,7 @@ dotnet test LoadTester.slnx
 
 There's no database: runs are kept in memory until the process restarts. Download a report to keep the results.
 
-See [backend/README.md](backend/README.md) for configuration and engine details, and [PLAN.md](PLAN.md) for the roadmap.
+See [backend/README.md](backend/README.md) for configuration and engine details, [DESIGN.md](DESIGN.md) for design tradeoffs and engineering decisions, and [PLAN.md](PLAN.md) for the roadmap.
 
 ### Roadmap
 - [x] Backend API with Swagger
@@ -149,7 +149,7 @@ dotnet test LoadTester.slnx
 
 Il n'y a pas de base de données : les tests sont conservés en mémoire jusqu'au redémarrage du processus. Téléchargez un rapport pour garder les résultats.
 
-Voir [backend/README.md](backend/README.md) (en anglais) pour la configuration et le fonctionnement du moteur, et [PLAN.md](PLAN.md) pour la feuille de route.
+Voir [backend/README.md](backend/README.md) pour la configuration et le fonctionnement du moteur, [DESIGN.md](DESIGN.md) pour les compromis de conception et les choix techniques, et [PLAN.md](PLAN.md) pour la feuille de route (documents en anglais).
 
 ### Feuille de route
 - [x] API backend avec Swagger
