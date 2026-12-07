@@ -23,6 +23,13 @@ public sealed class ReportService : IReportService
         Converters = { new JsonStringEnumConverter() }
     };
 
+    // For JSON shown inside the HTML report: the text is HTML-encoded on output, so the
+    // default \u0022-style escaping only hurts readability.
+    private static readonly JsonSerializerOptions DisplayJsonOptions = new(JsonOptions)
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     public ReportFile Generate(LoadRun run, ReportFormat format)
@@ -78,7 +85,10 @@ public sealed class ReportService : IReportService
     {
         var d = run.ToDetails();
         var s = d.Summary;
-        var snaps = run.Snapshots;
+        // The last snapshot can cover a partial second past the planned duration, which would
+        // draw a false cliff at the end of the charts. The totals above still include it.
+        var full = run.Snapshots.Where(x => x.Second <= run.Load.DurationSeconds).ToList();
+        IReadOnlyList<MetricsSnapshot> snaps = full.Count > 1 ? full : run.Snapshots;
         var req = d.Request;
         var load = d.Load;
         static string H(object? v) => WebUtility.HtmlEncode(Convert.ToString(v, Inv) ?? "");
@@ -111,12 +121,12 @@ public sealed class ReportService : IReportService
   th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { font-size:12px; color:var(--muted); font-weight:600; }
   code { font:12px ui-monospace, SFMono-Regular, Menlo, monospace; word-break:break-all; }
-  pre { background:var(--card); padding:12px; border-radius:8px; overflow:auto; font-size:12px; }
+  pre { background:var(--card); padding:12px; border-radius:8px; overflow:auto; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .chart { background:var(--card); border-radius:12px; padding:12px 12px 4px; margin-bottom:12px; }
   .chart svg { width:100%; height:auto; display:block; }
   .legend { display:flex; gap:16px; font-size:12px; color:var(--muted); padding:4px 8px 8px; flex-wrap:wrap; }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
-  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; } @media (max-width:800px){ .two { grid-template-columns:1fr; } }
+  .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; } .two > * { min-width:0; } @media (max-width:800px){ .two { grid-template-columns:1fr; } }
 </style>
 </head>
 <body><main>
@@ -172,7 +182,7 @@ public sealed class ReportService : IReportService
         {
             sb.Append("<h2>Errors</h2><table><tr><th>Kind</th><th>Message</th><th>Count</th></tr>");
             foreach (var e in s.ErrorSamples)
-                sb.Append(Inv, $"<tr><td>{H(e.Kind)}</td><td><code>{H(e.Message)}</code></td><td>{e.Count:N0}</td></tr>");
+                sb.Append(Inv, $"<tr><td>{H(ErrorLabel(e.Kind, e.Message))}</td><td><code>{H(e.Message)}</code></td><td>{e.Count:N0}</td></tr>");
             sb.Append("</table>");
         }
 
@@ -190,11 +200,28 @@ public sealed class ReportService : IReportService
         Row("Auth", req.Auth.Type);
         sb.Append("</table></div><div>");
         sb.Append("<h3 style=\"margin-top:0\">Request (secrets masked)</h3><pre>")
-          .Append(H(JsonSerializer.Serialize(req, JsonOptions)))
+          .Append(H(JsonSerializer.Serialize(req, DisplayJsonOptions)))
           .Append("</pre></div></div>");
 
         sb.Append(Inv, $"<p class=\"muted\" style=\"margin-top:40px\">Generated {DateTimeOffset.UtcNow:u} · Run {d.Id}</p></main></body></html>");
         return Encoding.UTF8.GetBytes(sb.ToString());
+    }
+
+    /// <summary>Names an HTTP status error by what it means; other kinds are split into words.</summary>
+    internal static string ErrorLabel(string kind, string message)
+    {
+        if (kind != "HttpStatus")
+            return System.Text.RegularExpressions.Regex.Replace(kind, "([a-z])([A-Z])", "$1 $2");
+        var m = System.Text.RegularExpressions.Regex.Match(message, @"\b([1-5]\d\d)\b");
+        var code = m.Success ? int.Parse(m.Groups[1].Value, Inv) : 0;
+        return code switch
+        {
+            429 => "Rate limited",
+            401 or 403 => "Unauthorized",
+            >= 500 => "Server error",
+            >= 400 => "Client error",
+            _ => "HTTP status",
+        };
     }
 
     /// <summary>Simple inline SVG line chart, so the report has no external dependencies.</summary>

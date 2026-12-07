@@ -1,0 +1,140 @@
+/*
+ * Design tokens. Every color, size, radius and shadow in the app comes from here.
+ * Spacing is on a 4/8pt grid; radii are concentric (inner = outer − padding).
+ */
+:root {
+  /* ---------- Color: light ---------- */
+  --canvas: #f3f3f1;            /* page background: warm off-white, never #fff */
+  --surface: #fcfcfb;           /* cards */
+  --fill: #ebebe8;              /* inset fields, segmented track */
+  --fill-hover: #e4e4e1;
+  --fill-strong: #dcdcd8;
+
+  --label: #1c1c1e;             /* 15.6:1 on canvas */
+  --label-2: #5c5c61;           /* 6.3:1  secondary text */
+  --label-3: #8a8a8f;           /* 3.2:1  placeholders, axis ticks only */
+  --hairline: rgb(0 0 0 / 0.07);
+  --hairline-strong: rgb(0 0 0 / 0.12);
+
+  --accent: #0064d2;            /* 5.4:1 on surface; white text on it 5.6:1 */
+  --accent-hover: #0058b9;
+  --accent-soft: rgb(0 100 210 / 0.1);
+  --on-accent: #ffffff;
+
+  --positive: #1d7f46;          /* 5.0:1 */
+  --warning: #a35400;           /* 5.1:1 */
+  --negative: #c62828;          /* 5.6:1 */
+  --positive-soft: rgb(29 127 70 / 0.1);
+  --warning-soft: rgb(163 84 0 / 0.1);
+  --negative-soft: rgb(198 40 40 / 0.09);
+
+  --chart-1: var(--accent);     /* p50 / primary series */
+  --chart-2: #5b57d9;           /* p95: indigo, 5.6:1 */
+  --chart-3: #b8610a;           /* p99: amber, the tail stands out, 4.4:1 */
+  --chart-grid: rgb(0 0 0 / 0.06);
+
+  /* Materials */
+  --material: rgb(252 252 251 / 0.72);   /* translucent bars & sheets */
+  --material-blur: saturate(180%) blur(24px);
+  --scrim: rgb(20 20 22 / 0.18);
+
+  /* Depth: hairline + two soft stops, no heavy drop shadows */
+  --shadow-card:
+    0 0 0 0.5px var(--hairline),
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 8px 24px -12px rgb(0 0 0 / 0.08);
+  --shadow-raised:
+    0 0 0 0.5px var(--hairline-strong),
+    0 2px 4px rgb(0 0 0 / 0.04),
+    0 16px 40px -12px rgb(0 0 0 / 0.16);
+  --shadow-thumb:
+    0 0 0 0.5px rgb(0 0 0 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 2px 6px rgb(0 0 0 / 0.06);
+  --focus-ring: 0 0 0 3px rgb(0 100 210 / 0.35);
+
+  /* ---------- Type ---------- */
+  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* size / line-height / tracking */
+  --t-caption: 11px;   --lh-caption: 16px;  --tr-caption: 0.06em;   /* uppercase labels: relaxed */
+  --t-footnote: 13px;  --lh-footnote: 18px; --tr-footnote: -0.003em;
+  --t-body: 15px;      --lh-body: 22px;     --tr-body: -0.009em;
+  --t-headline: 17px;  --lh-headline: 24px; --tr-headline: -0.016em;
+  --t-title: 22px;     --lh-title: 28px;    --tr-title: -0.022em;
+  --t-large: 32px;     --lh-large: 36px;    --tr-large: -0.028em;
+  --t-hero: 64px;      --lh-hero: 64px;     --tr-hero: -0.045em;    /* headers: tight */
+
+  /* ---------- Space (4/8 grid) ---------- */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px; --s-5: 20px;
+  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px; --s-24: 96px;
+
+  /* ---------- Radius (concentric) ---------- */
+  --r-card: 24px;       /* card, 24px padding */
+  --r-control: 12px;    /* fields & buttons */
+  --r-track: 10px;      /* segmented track (2px padding) */
+  --r-thumb: 8px;       /* segmented thumb = track − 2 */
+  --r-pill: 999px;
+
+  --control-h: 44px;    /* minimum touch target */
+  --control-h-sm: 32px; /* visual size; hit area padded to 44 */
+  --content-w: 1080px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Elevation by lightness, not shadow */
+    --canvas: #0e0e10;
+    --surface: #18181b;
+    --fill: #232327;
+    --fill-hover: #2a2a2f;
+    --fill-strong: #313136;
+
+    --label: #f2f2f4;           /* 16.9:1 */
+    --label-2: #a3a3aa;         /* 7.6:1 */
+    --label-3: #6c6c74;         /* 3.4:1 */
+    --hairline: rgb(255 255 255 / 0.07);
+    --hairline-strong: rgb(255 255 255 / 0.12);
+
+    --accent: #4d94ff;          /* text on surface 6.2:1 */
+    --accent-hover: #6aa5ff;
+    --accent-soft: rgb(77 148 255 / 0.14);
+    --on-accent: #06142b;       /* dark text on bright fill: 6.9:1 */
+
+    --positive: #45c27a;
+    --warning: #e8a03c;
+    --negative: #ff6b6b;
+    --positive-soft: rgb(69 194 122 / 0.14);
+    --warning-soft: rgb(232 160 60 / 0.14);
+    --negative-soft: rgb(255 107 107 / 0.13);
+
+    --chart-2: #8c89ff;
+    --chart-3: #f0a54a;
+    --chart-grid: rgb(255 255 255 / 0.06);
+
+    --material: rgb(24 24 27 / 0.7);
+    --scrim: rgb(0 0 0 / 0.4);
+
+    --shadow-card:
+      inset 0 0.5px 0 rgb(255 255 255 / 0.06),
+      0 0 0 0.5px var(--hairline);
+    --shadow-raised:
+      inset 0 0.5px 0 rgb(255 255 255 / 0.08),
+      0 0 0 0.5px var(--hairline-strong),
+      0 24px 48px -12px rgb(0 0 0 / 0.6);
+    --shadow-thumb:
+      inset 0 0.5px 0 rgb(255 255 255 / 0.1),
+      0 1px 3px rgb(0 0 0 / 0.4);
+    --focus-ring: 0 0 0 3px rgb(77 148 255 / 0.45);
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --t-body: 16px;   /* stops iOS zooming into inputs */
+    --t-hero: 48px;  --lh-hero: 52px;
+    --r-card: 20px;
+  }
+}

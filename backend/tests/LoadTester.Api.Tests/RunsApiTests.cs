@@ -205,6 +205,20 @@ public sealed class RunsApiTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
+    public async Task Localhost_reaches_an_ipv4_only_server()
+    {
+        // MockTarget listens on 127.0.0.1 only; "localhost" may resolve to just ::1 on some systems.
+        var url = _target.BaseUrl.Replace("127.0.0.1", "localhost") + "/ok";
+        var res = await _api.PostAsJsonAsync("/api/requests/preview", new PreviewRequest
+        {
+            Request = new RequestSpec { Url = url }
+        }, Json);
+
+        var preview = await res.Content.ReadFromJsonAsync<PreviewResponse>(Json);
+        Assert.Equal(200, preview!.StatusCode);
+    }
+
+    [Fact]
     public async Task Preview_reports_connection_refused()
     {
         var res = await _api.PostAsJsonAsync("/api/requests/preview", new PreviewRequest
