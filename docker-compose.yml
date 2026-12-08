@@ -1,0 +1,42 @@
+# Full stack: the UI on http://localhost:3000, which proxies to the API.
+#   docker compose up --build
+#
+# To load test something running on your own machine from inside the stack,
+# use http://host.docker.internal:<port> as the URL (localhost means the container).
+name: api-load-tester
+
+services:
+  api:
+    build: ./backend
+    image: api-load-tester-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Limits (see backend/README.md for all settings)
+      LoadTester__MaxRatePerSecond: "20000"
+      LoadTester__MaxDurationSeconds: "3600"
+      LoadTester__MaxRunsInHistory: "50"
+    ports:
+      # Swagger at http://localhost:8080/swagger. Remove this to keep the API internal.
+      - "8080:8080"
+    extra_hosts:
+      # Lets the API reach services on your machine on Linux too (built in on Docker Desktop).
+      - "host.docker.internal:host-gateway"
+    ulimits:
+      # Plenty of sockets for high request rates
+      nofile:
+        soft: 65536
+        hard: 65536
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # Empty = same origin through nginx. Set a URL to use an API hosted elsewhere.
+        VITE_API_URL: ""
+    image: api-load-tester-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:8080"

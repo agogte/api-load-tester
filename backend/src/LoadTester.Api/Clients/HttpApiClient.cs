@@ -29,7 +29,8 @@ public sealed class HttpApiClient : IHttpApiClient
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             EnableMultipleHttp2Connections = true,
             UseCookies = false,
-            ConnectTimeout = settings.Timeout
+            ConnectTimeout = settings.Timeout,
+            ConnectCallback = ConnectAsync
         };
 
         if (settings.MaxConnectionsPerServer > 0)
@@ -48,6 +49,47 @@ public sealed class HttpApiClient : IHttpApiClient
             // Per-call timeouts are applied with a CancellationToken so they can be told apart from user cancellation.
             Timeout = Timeout.InfiniteTimeSpan
         };
+    }
+
+    /// <summary>
+    /// Connects to each resolved address in turn. "localhost" always tries both ::1 and
+    /// 127.0.0.1, as browsers and curl do: some systems resolve it to only one of them,
+    /// while local dev servers often listen on only the other.
+    /// </summary>
+    internal static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken ct)
+    {
+        var (host, port) = (context.DnsEndPoint.Host, context.DnsEndPoint.Port);
+
+        IPAddress[] addresses;
+        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+            addresses = [IPAddress.IPv6Loopback, IPAddress.Loopback];
+        else if (IPAddress.TryParse(host.Trim('[', ']'), out var literal))
+            addresses = [literal];
+        else
+            addresses = await Dns.GetHostAddressesAsync(host, ct);
+
+        Exception? last = null;
+        foreach (var address in addresses)
+        {
+            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(new IPEndPoint(address, port), ct);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch (SocketException ex)
+            {
+                socket.Dispose();
+                last = ex;
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        throw last ?? new SocketException((int)SocketError.HostNotFound);
     }
 
     public async Task<HttpCallResult> SendAsync(HttpRequestMessage request, HttpCallOptions options, CancellationToken ct)

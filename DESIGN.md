@@ -1,6 +1,6 @@
 # Design: tradeoffs and engineering decisions
 
-This document records *why* the backend is built the way it is: what was chosen, what was given up, and where the limits are. [PLAN.md](PLAN.md) has the original plan; the [last section](#changes-from-the-original-plan) lists where the build differs from it.
+This document records *why* the backend, the web UI and the Docker setup are built the way they are: what was chosen, what was given up, and where the limits are. [PLAN.md](PLAN.md) has the original plan; the [last section](#changes-from-the-original-plan) lists where the build differs from it.
 
 ---
 
@@ -58,6 +58,8 @@ This document records *why* the backend is built the way it is: what was chosen,
 - `IHttpClientFactory` mainly solves DNS staleness and socket exhaustion for long-lived clients. A per-run client with `PooledConnectionLifetime = 5 min` covers both.
 
 **Timeouts** use a linked `CancellationTokenSource` instead of `HttpClient.Timeout`, so the client can tell a *timeout* (counted as an error) from a *user cancellation* (a stopped run).
+
+**Localhost resolves to both stacks.** On macOS, and on some Linux setups, `localhost` resolves only to `::1`. A target that listens on `127.0.0.1` alone (common for Python and Node dev servers) then refused every connection, even though a browser or curl reaches it fine, because they quietly fall back to IPv4. The handler's `ConnectCallback` treats `localhost` and `*.localhost` as `[::1, 127.0.0.1]` and tries each in order. Other hosts resolve through DNS and also try every address. A regression test starts an IPv4-only server and calls it through `localhost`.
 
 **Response bodies** are read in full and thrown away (with a pooled buffer), so connections go back to the pool and byte counts are accurate. Only preview keeps the body, capped at 64 KB.
 
@@ -196,6 +198,8 @@ A load tester can easily be pointed at other people's servers, so there are guar
 - **HTML:** a single self-contained file with inline CSS and inline **SVG charts**, plus light and dark mode. There's no JavaScript and no CDN, so it opens offline, can be attached to an email or ticket, and still renders years from now.
 - **JSON:** everything (run details, per-second time series, latency distribution buckets) for further analysis.
 - **CSV:** the per-second time series, for spreadsheets.
+- Charts **leave out the final partial second.** A run's last snapshot can cover a fraction of a second past the planned duration, which would draw a false cliff at the end of every chart. The totals still count those requests. The live UI does the same.
+- HTTP status errors are labeled by meaning ("Rate limited", "Server error", "Client error") rather than the raw kind `HttpStatus`, and the masked request is shown as readable, wrapped JSON.
 - Reports are available **only after a run finishes** (`409` while it's active), so a downloaded report is never a misleading partial snapshot.
 
 **Given up:** the charts aren't interactive (no hover or zoom). The live UI is the place for that.
@@ -219,7 +223,52 @@ A load tester can easily be pointed at other people's servers, so there are guar
 
 ---
 
-## 16. Known limitations
+## 16. Web UI
+
+**Chosen:** React 19, TypeScript 7 and Vite 8, with plain CSS custom properties, `motion` for springs and `@microsoft/signalr` for live data. There's no component library and no CSS framework.
+
+**Why:**
+- **The UI is small:** two views (editor and run) plus a history sheet. A component library would bring more weight and visual opinion than it saves. Around 15 hand-written primitives (`Button`, `Segmented`, `Field`, `Sheet`, `Popover`, …) cover everything.
+- **Design tokens as CSS variables** give light and dark mode by swapping one block of values. [frontend/DESIGN_SYSTEM.md](frontend/DESIGN_SYSTEM.md) lists every color with its contrast ratio, the type scale, the 4/8 px spacing grid, concentric radii (card 24 → control 12 → thumb 8) and the spring table.
+- **Springs, not timed transitions.** Every animation is a spring (critically damped or close to it, settling within about 300 ms), so it can be interrupted and retargeted mid-flight. The history sheet follows the pointer and dismisses on a fast flick or a drag past 40% of its width. `prefers-reduced-motion` swaps movement for fades.
+- **One dominant element per screen:** the request card in the editor, the achieved-rate number on the run view. Everything else is quieter type, not more boxes.
+- **Charts are hand-drawn SVG** (monotone cubic paths, rounded axis maxima, a hover crosshair). A chart library would be larger than the rest of the app. Each axis keeps one unit, so latency switches every tick to seconds once the axis reaches 1 s rather than mixing `750` and `1.5 s`.
+
+**Live data:** the run view subscribes to SignalR `Snapshot` events and also polls `GET /api/runs/{id}/timeseries` every second, merging both by second. The socket gives low latency; polling covers a dropped connection or a proxy that blocks WebSockets, with no reconnection logic needed in the UI.
+
+**State:** the request being edited is saved to `localStorage`, so a reload or a closed tab loses nothing. Secrets coming back from the API are masked (`••••••`), so "Edit & rerun" asks for them again instead of sending the mask as a real value. The run id lives in the URL (`?run=`), so a run view can be bookmarked or shared while the process is up.
+
+**API address:** baked in at build time through `VITE_API_URL`. An empty value means "same origin", which is what Docker Compose uses. When it's unset the UI points at `http://localhost:5080`, and the address can be changed at runtime from the header. Vite builds with `base: './'`, so the same `dist/` works from any sub-path, including GitHub Pages.
+
+**Given up:** there's no client-side router, global store or form library. With two views and one form, React state and a few hooks are enough.
+
+---
+
+## 17. Docker Compose and the same-origin proxy
+
+**Chosen:** `docker compose up --build` starts two containers. `api` is the .NET image on port 8080. `web` is a static build served by `nginx-unprivileged` on port 3000, which also **proxies** `/api`, `/hubs` (with the WebSocket upgrade) and `/health` to `api:8080`.
+
+**Why a proxy rather than calling the API directly:**
+- The browser sees one origin, so there's **no CORS** to configure and no API address to bake into the image. The same image works on any host name or port.
+- WebSockets go through the same port, so SignalR works behind one exposed port.
+
+**Other choices:**
+- Both containers run as **non-root** (`app` for the API, uid 101 for nginx), and nginx listens on 8080 inside the container because unprivileged users can't bind port 80.
+- The web image is about 55 MB: a Node build stage, then only `dist/` and `nginx.conf` in the final image.
+- `extra_hosts: host.docker.internal:host-gateway` lets the tester reach services running on your machine from inside the container. Inside a container `localhost` means the container itself, so a target on your host has to be addressed as `host.docker.internal`.
+- The `nofile` ulimit is raised to 65,536 so high-rate runs don't run out of sockets.
+
+**Given up:** nginx adds a hop for UI traffic. It doesn't touch load traffic, which goes straight from the API container to the target.
+
+---
+
+## 18. Screenshots and demo data
+
+The screenshots in the README come from the real app, not mockups. A small local mock shop API (orders and products, bearer auth, latency that grows with load, `429` above about 220 req/s and occasional `503`s) produces realistic, imperfect data. A script runs four tests against it, and a headless Chrome script captures each screen at 2× in light mode. Because the data is real, each regeneration shows the same shapes with slightly different numbers.
+
+---
+
+## 19. Known limitations
 
 - **Single node.** The tester's maximum rate is bounded by one machine's CPU, sockets and bandwidth. Watch `dropped` and the gap between achieved and target rate.
 - **Client-side time counts as latency.** Because latency is measured from the scheduled time, thread-pool or GC delays in the tester appear as latency. That's intended (no hidden delays), but it means a saturated tester reports worse latency than the server really has.
@@ -238,3 +287,5 @@ A load tester can easily be pointed at other people's servers, so there are guar
 | Four projects (Api, Engine, Metrics, Data) | One API project with layered folders, plus a test project | Smaller codebase; folders keep the layers separate. Can be split later without changing the design |
 | Minimal APIs | MVC controllers | To follow the controller → orchestrator → service pattern |
 | Secrets encrypted at rest | Masked on output, never stored | Nothing is stored |
+| UI to be built later | React UI with live charts, shipped with the backend | A load tester is hard to use through Swagger alone |
+| Docker image for the API only | Docker Compose with API and web, behind one nginx origin | One command to run everything; no CORS setup |

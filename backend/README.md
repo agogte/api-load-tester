@@ -17,6 +17,8 @@ docker build -t api-load-tester .
 docker run -p 8080:8080 api-load-tester
 ```
 
+To run the API and the web UI together, use `docker compose up --build` from the repository root (UI on http://localhost:3000).
+
 Tests (unit tests plus end-to-end runs against an in-process mock server):
 
 ```bash
@@ -74,6 +76,8 @@ There's no database. Runs are kept in memory (the last 50, set by `LoadTester:Ma
 | `MaxRunsInHistory` | 50 | Finished runs kept in memory |
 | `AllowedTargetHosts` | `[]` | Extra hosts allowed without acknowledgement |
 | `CorsOrigins` | `["http://localhost:5173"]` | Where the UI is served from (add your GitHub Pages URL) |
+
+`localhost` targets are tried on both `::1` and `127.0.0.1`, so a dev server that listens on IPv4 only is still reachable on machines where `localhost` resolves to IPv6 first.
 
 Targets that aren't localhost or a private network address need `"acknowledgeExternalTarget": true`, which confirms you own the host or are authorized to test it.
 
