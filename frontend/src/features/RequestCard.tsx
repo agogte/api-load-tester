@@ -52,8 +52,8 @@ export function RequestCard({
   }, [errors])
 
   return (
-    <section className="card" aria-labelledby="request-heading">
-      <h2 id="request-heading" className="section-label">Request</h2>
+    <section className="request" aria-labelledby="request-heading">
+      <h2 id="request-heading" className="sr-only">Request</h2>
 
       <div className="request-line">
         <Select<HttpMethod>
@@ -75,7 +75,7 @@ export function RequestCard({
             onKeyDown={e => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && onPreview()}
           />
         </Field>
-        <Button variant="secondary" icon="send" onClick={onPreview} busy={previewBusy} title="Send one request (⌘↵)">
+        <Button variant="secondary" onClick={onPreview} busy={previewBusy} title="Send one request (⌘↵)">
           Send once
         </Button>
       </div>
@@ -167,7 +167,7 @@ function BodyEditor({ body, onChange, errors, method }: { body: BodySpec; onChan
   }
 
   return (
-    <div className="stack-4">
+    <div className="card body-card">
       <div className="row-between">
         <Segmented<BodyType>
           size="sm"

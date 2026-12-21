@@ -28,14 +28,14 @@ export function PreviewPanel({ preview, onClose }: { preview: PreviewResponse; o
 
   return (
     <motion.section
-      className="card preview"
+      className="preview"
       aria-label="Response"
       initial={{ opacity: 0, y: -8, height: 0 }}
       animate={{ opacity: 1, y: 0, height: 'auto' }}
       exit={{ opacity: 0, y: -8, height: 0 }}
       transition={smooth}
     >
-      <div className="preview-inner">
+      <div className="preview-inner card">
         <header className="preview-head">
           <div className="preview-status">
             <StatusDot tone={tone} />

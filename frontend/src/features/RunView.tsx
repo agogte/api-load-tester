@@ -6,7 +6,7 @@ import { LineChart } from '../components/LineChart'
 import { api } from '../lib/api'
 import { useRunLive } from '../lib/live'
 import { isActive, type ReportFormat, type RunDetails, type RunStatus } from '../lib/types'
-import { fmtBytes, fmtDuration, fmtInt, fmtMs, fmtPercent, msUnit } from '../lib/format'
+import { expectedRequests, fmtBytes, fmtDuration, fmtInt, fmtMs, fmtPercent, msUnit } from '../lib/format'
 import { exact, smooth } from '../lib/motion'
 
 const STATUS: Record<RunStatus, { label: string; tone: 'live' | 'warning' | 'positive' | 'neutral' | 'negative' }> = {
@@ -76,170 +76,182 @@ export function RunView({
   ].sort((a, b) => b.count - a.count)
   const outcomeTotal = outcomes.reduce((n, o) => n + o.count, 0)
 
+  const planned = expectedRequests(run.load.ratePerSecond, run.load.durationSeconds, run.load.rampUpSeconds)
+  const withUnit = (ms: number) => `${fmtMs(ms)} ${msUnit(ms)}`.trim()
+
   return (
-    <motion.div className="run" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={smooth}>
-      <header className="run-head">
-        <Button variant="plain" size="sm" icon="chevronLeft" onClick={onBack} className="back">Editor</Button>
-        <div className="run-title-row">
-          <div className="run-title-block">
-            <h1 className="run-title">{run.name}</h1>
-            <p className="run-subtitle">
-              <span className={`run-status tone-${status.tone}`}><StatusDot tone={status.tone} />{status.label}</span>
-              <span className="mono run-target">{run.request.method} {run.request.url}</span>
-            </p>
-          </div>
-          <div className="run-actions">
-            {live ? (
-              <Button variant="destructive" icon="stop" onClick={stop} busy={stopping} disabled={run.status === 'Stopping'}>Stop</Button>
-            ) : (
-              <>
-                <Button variant="secondary" icon="rerun" onClick={() => onRerun(run)}>Edit &amp; rerun</Button>
-                <ReportButtons runId={run.id} />
-              </>
-            )}
-          </div>
-        </div>
-        {run.failureReason && <p className="run-failure"><Icon name="alert" size={16} /> {run.failureReason}</p>}
-      </header>
-
-      <section className="hero" aria-label="Throughput">
-        <div className="hero-metric">
-          <span className="hero-value num"><AnimatedNumber value={heroValue} format={fmtInt} /></span>
-          <span className="hero-unit">{live ? 'requests / second now' : 'requests / second average'}</span>
-        </div>
-        <div className="hero-side">
-          <div className="hero-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Run progress">
-            <motion.span className="hero-progress-fill" animate={{ scaleX: progress }} transition={exact} />
-          </div>
-          <p className="hero-progress-label num">
-            {fmtDuration(Math.min(run.elapsedSeconds, run.load.durationSeconds))} of {fmtDuration(run.load.durationSeconds)}
-            <span className="dim"> · target {fmtInt(run.load.ratePerSecond)} req/s</span>
-          </p>
-        </div>
-      </section>
-
-      <section className="metrics" aria-label="Latency and success">
-        <Metric label="p50" value={s.latency.p50Ms} unit={msUnit(s.latency.p50Ms)} format={fmtMs} />
-        <Metric label="p95" value={s.latency.p95Ms} unit={msUnit(s.latency.p95Ms)} format={fmtMs} />
-        <Metric label="p99" value={s.latency.p99Ms} unit={msUnit(s.latency.p99Ms)} format={fmtMs} />
-        <Metric
-          label="Success"
-          value={s.successRatePercent}
-          unit="%"
-          format={fmtPercent}
-          tone={s.completed === 0 ? undefined : s.successRatePercent >= 99 ? 'positive' : s.successRatePercent >= 95 ? 'warning' : 'negative'}
-        />
-      </section>
-
-      <dl className="facts">
-        <Fact label="Sent" value={fmtInt(s.totalSent)} />
-        <Fact label="Completed" value={fmtInt(s.completed)} />
-        <Fact label="Failed" value={fmtInt(s.failed)} tone={s.failed > 0 ? 'negative' : undefined} />
-        <Fact label="Dropped" value={fmtInt(s.dropped)} tone={s.dropped > 0 ? 'warning' : undefined} title="Requests skipped because the in-flight limit was reached: the tester, not the server, was the bottleneck." />
-        <Fact label="In flight" value={fmtInt(last?.inFlight ?? 0)} />
-        <Fact label="Received" value={fmtBytes(s.bytesReceived)} />
-      </dl>
-
-      {s.dropped > 0 && (
-        <p className="callout tone-warning">
-          <Icon name="alert" size={16} />
-          <span>{fmtInt(s.dropped)} requests were dropped because {fmtInt(run.load.maxConcurrency)} were already in flight. Raise “Max in flight” or lower the rate to measure the server rather than the tester.</span>
-        </p>
-      )}
-
-      <section className="card charts" aria-label="Charts">
-        {snapshots.length === 0 ? (
-          <p className="empty-note center">The first data point arrives after one second.</p>
-        ) : (
-          <>
-            <LineChart
-              title="Throughput"
-              unit="req/s"
-              xs={series.xs}
-              live={live}
-              format={v => fmtInt(v)}
-              series={[
-                { id: 'completed', label: 'Completed', color: 'var(--chart-1)', values: series.completed },
-                // Drawn after "completed" so the dashed target stays visible when the run keeps pace.
-                { id: 'target', label: 'Target', color: 'var(--label-2)', values: series.target, dashed: true },
-                ...(s.failed > 0 ? [{ id: 'failed', label: 'Failed', color: 'var(--negative)', values: series.failed }] : []),
-              ]}
-            />
-            <LineChart
-              title="Latency"
-              unit={msUnit}
-              xs={series.xs}
-              live={live}
-              format={fmtMs}
-              tickFormat={latencyTick}
-              series={[
-                { id: 'p50', label: 'p50', color: 'var(--chart-1)', values: series.p50 },
-                { id: 'p95', label: 'p95', color: 'var(--chart-2)', values: series.p95 },
-                { id: 'p99', label: 'p99', color: 'var(--chart-3)', values: series.p99 },
-              ]}
-            />
-          </>
-        )}
-      </section>
-
-      <div className="split">
-        <section className="card" aria-labelledby="responses-heading">
-          <h2 id="responses-heading" className="section-label">Responses</h2>
-          {outcomeTotal === 0 ? (
-            <p className="empty-note">No responses yet.</p>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={smooth}>
+      <div className="subnav">
+        <div className="wrap subnav-inner">
+          <Button variant="plain" size="sm" icon="chevronLeft" onClick={onBack} aria-label="Back to editor" className="subnav-back" />
+          <h1 className="subnav-title" title={run.name}>{run.name}</h1>
+          {live ? (
+            <Button variant="destructive" size="sm" onClick={stop} busy={stopping} disabled={run.status === 'Stopping'}>Stop</Button>
           ) : (
             <>
-              <div className="dist-bar" aria-hidden="true">
-                {outcomes.map(o => (
-                  <motion.span key={o.key} className={`dist-seg tone-${o.tone}`} animate={{ flexGrow: o.count }} transition={smooth} />
-                ))}
+              <div className="subnav-links"><RunLinks run={run} onRerun={onRerun} /></div>
+              <Button variant="primary" size="sm" onClick={() => download(run.id, 'Html')}>Report</Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <section className="tile" aria-label="Summary">
+        <div className="wrap head">
+          <p className="run-status-line">
+            <span className={`run-status tone-${status.tone}`}><StatusDot tone={status.tone} />{status.label}</span>
+            {' · '}{run.request.method} {run.request.url}
+          </p>
+          {run.failureReason && <p className="run-failure"><Icon name="alert" size={16} /> {run.failureReason}</p>}
+
+          <p className="metric-hero num"><AnimatedNumber value={heroValue} format={fmtInt} /></p>
+          <p className="lead">{live ? 'requests per second, right now' : 'requests per second, on average'}</p>
+
+          {live && (
+            <div className="run-progress">
+              <div className="run-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Run progress">
+                <motion.span className="run-progress-fill" animate={{ scaleX: progress }} transition={exact} />
               </div>
-              <ul className="outcomes">
-                {outcomes.map(o => (
-                  <li key={o.key}>
-                    <span className={`outcome-swatch tone-${o.tone}`} aria-hidden="true" />
-                    <span className="outcome-label">{o.label}</span>
-                    <span className="outcome-count num">{fmtInt(o.count)}</span>
-                    <span className="outcome-share num">{fmtPercent((o.count / outcomeTotal) * 100)}%</span>
+            </div>
+          )}
+          <p className="run-timing num">
+            {fmtDuration(Math.min(run.elapsedSeconds, run.load.durationSeconds))} of {fmtDuration(run.load.durationSeconds)} · target {fmtInt(run.load.ratePerSecond)} req/s
+          </p>
+          {!live && <div className="run-links"><RunLinks run={run} onRerun={onRerun} /></div>}
+
+          <div className="metrics">
+            <Metric label="p50" value={s.latency.p50Ms} unit={msUnit(s.latency.p50Ms)} format={fmtMs} />
+            <Metric label="p95" value={s.latency.p95Ms} unit={msUnit(s.latency.p95Ms)} format={fmtMs} />
+            <Metric label="p99" value={s.latency.p99Ms} unit={msUnit(s.latency.p99Ms)} format={fmtMs} />
+            <Metric
+              label="Success"
+              value={s.successRatePercent}
+              unit="%"
+              format={fmtPercent}
+              tone={s.completed === 0 || s.successRatePercent >= 99 ? undefined : s.successRatePercent >= 95 ? 'warning' : 'negative'}
+            />
+          </div>
+
+          {s.dropped > 0 && (
+            <p className="callout">
+              <Icon name="alert" size={18} />
+              <span>{fmtInt(s.dropped)} requests were dropped because {fmtInt(run.load.maxConcurrency)} were already in flight. Raise “Max in flight” or lower the rate to measure the server rather than the tester.</span>
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className="tile tile-dark" aria-label="Charts">
+        <div className="wrap charts">
+          {snapshots.length === 0 ? (
+            <p className="empty-note center">The first data point arrives after one second.</p>
+          ) : (
+            <>
+              <LineChart
+                title="Throughput"
+                lead={`${fmtInt(s.totalSent)} of ${fmtInt(planned)} planned requests sent.`}
+                unit="req/s"
+                xs={series.xs}
+                live={live}
+                format={v => fmtInt(v)}
+                series={[
+                  { id: 'completed', label: 'Completed', color: 'var(--chart-main)', values: series.completed },
+                  // Drawn after "completed" so the dashed target stays visible when the run keeps pace.
+                  { id: 'target', label: 'Target', color: 'var(--chart-quiet)', values: series.target, dashed: true },
+                  ...(s.failed > 0 ? [{ id: 'failed', label: 'Failed', color: 'var(--negative)', values: series.failed }] : []),
+                ]}
+              />
+              <LineChart
+                title="Latency"
+                lead={s.completed > 0 ? `Half of requests finish within ${withUnit(s.latency.p50Ms)}. The slowest 1% take ${withUnit(s.latency.p99Ms)} or more.` : undefined}
+                unit={msUnit}
+                xs={series.xs}
+                live={live}
+                format={fmtMs}
+                tickFormat={latencyTick}
+                series={[
+                  // Highest first: percentiles never cross, so labels that meet still stack correctly.
+                  { id: 'p99', label: 'p99', color: 'var(--chart-main)', values: series.p99 },
+                  { id: 'p95', label: 'p95', color: 'var(--chart-ink)', values: series.p95 },
+                  { id: 'p50', label: 'p50', color: 'var(--chart-quiet)', values: series.p50 },
+                ]}
+              />
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="tile tile-alt" aria-label="Breakdown">
+        <div className="wrap results">
+          <section className="card wide" aria-labelledby="responses-heading">
+            <h2 id="responses-heading" className="card-title">Responses</h2>
+            {outcomeTotal === 0 ? (
+              <p className="empty-note">No responses yet.</p>
+            ) : (
+              <>
+                <div className="dist-bar" aria-hidden="true">
+                  {outcomes.map(o => (
+                    <motion.span key={o.key} className={`dist-seg tone-${o.tone}`} animate={{ flexGrow: o.count }} transition={smooth} />
+                  ))}
+                </div>
+                <ul className="lines">
+                  {outcomes.map(o => (
+                    <li key={o.key}>
+                      <span className="line-label">{o.label}</span>
+                      <span className={`line-value num ${toneText(o.tone)}`}>{fmtInt(o.count)}</span>
+                      <span className="line-share num">{fmtPercent((o.count / outcomeTotal) * 100)}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          {s.errorSamples.length > 0 && (
+            <section className="card wide" aria-labelledby="errors-heading">
+              <h2 id="errors-heading" className="card-title">Errors</h2>
+              <ul className="lines errors">
+                {s.errorSamples.map(e => (
+                  <li key={e.kind + e.message}>
+                    <span className="error-kind">{errorLabel(e.kind, e.message)}</span>
+                    <span className="error-message mono">{e.message}</span>
+                    <span className="line-value num">{fmtInt(e.count)}</span>
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
-        </section>
 
-        <section className="card" aria-labelledby="latency-heading">
-          <h2 id="latency-heading" className="section-label">Latency distribution</h2>
-          <dl className="percentiles">
-            {([
-              ['Min', s.latency.minMs], ['Mean', s.latency.meanMs], ['p75', s.latency.p75Ms], ['p90', s.latency.p90Ms],
-              ['p99.9', s.latency.p999Ms], ['Max', s.latency.maxMs],
-            ] as const).map(([k, v]) => (
-              <div key={k}><dt>{k}</dt><dd className="num">{fmtMs(v)}<span className="dim"> {msUnit(v)}</span></dd></div>
-            ))}
-          </dl>
-        </section>
-      </div>
+          <section className="card" aria-labelledby="totals-heading">
+            <h2 id="totals-heading" className="card-title">Totals</h2>
+            <dl className="lines">
+              <Fact label="Sent" value={fmtInt(s.totalSent)} />
+              <Fact label="Completed" value={fmtInt(s.completed)} />
+              <Fact label="Failed" value={fmtInt(s.failed)} tone={s.failed > 0 ? 'negative' : undefined} />
+              <Fact label="Dropped" value={fmtInt(s.dropped)} tone={s.dropped > 0 ? 'warning' : undefined} title="Requests skipped because the in-flight limit was reached: the tester, not the server, was the bottleneck." />
+              <Fact label="In flight" value={fmtInt(last?.inFlight ?? 0)} />
+              <Fact label="Received" value={fmtBytes(s.bytesReceived)} />
+            </dl>
+          </section>
 
-      {s.errorSamples.length > 0 && (
-        <section className="card" aria-labelledby="errors-heading">
-          <h2 id="errors-heading" className="section-label">Errors</h2>
-          <ul className="errors">
-            {s.errorSamples.map(e => (
-              <li key={e.kind + e.message}>
-                <span className="error-kind">{errorLabel(e.kind, e.message)}</span>
-                <span className="error-message mono">{e.message}</span>
-                <span className="error-count num">{fmtInt(e.count)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          <section className="card" aria-labelledby="latency-heading">
+            <h2 id="latency-heading" className="card-title">Latency distribution</h2>
+            <dl className="lines">
+              {([
+                ['Min', s.latency.minMs], ['Mean', s.latency.meanMs], ['p75', s.latency.p75Ms], ['p90', s.latency.p90Ms],
+                ['p99.9', s.latency.p999Ms], ['Max', s.latency.maxMs],
+              ] as const).map(([k, v]) => (
+                <Fact key={k} label={k} value={withUnit(v)} />
+              ))}
+            </dl>
+          </section>
+        </div>
+      </section>
     </motion.div>
   )
 }
 
-function Metric({ label, value, unit, format, tone }: { label: string; value: number; unit: string; format: (n: number) => string; tone?: 'positive' | 'warning' | 'negative' }) {
+function Metric({ label, value, unit, format, tone }: { label: string; value: number; unit: string; format: (n: number) => string; tone?: 'warning' | 'negative' }) {
   return (
     <div className="metric">
       <span className="metric-label">{label}</span>
@@ -253,33 +265,36 @@ function Metric({ label, value, unit, format, tone }: { label: string; value: nu
 
 function Fact({ label, value, tone, title }: { label: string; value: string; tone?: 'warning' | 'negative'; title?: string }) {
   return (
-    <div className="fact" title={title}>
-      <dt>{label}</dt>
-      <dd className={`num ${tone ? `tone-text-${tone}` : ''}`}>{value}</dd>
+    <div title={title}>
+      <dt className="line-label">{label}</dt>
+      <dd className={`line-value num ${tone ? `tone-text-${tone}` : ''}`}>{value}</dd>
     </div>
   )
 }
 
-function ReportButtons({ runId }: { runId: string }) {
-  const open = (format: ReportFormat) => {
-    // A plain navigation lets the browser handle the download with the server's filename.
-    const a = document.createElement('a')
-    a.href = api.reportUrl(runId, format)
-    a.rel = 'noopener'
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-  }
+function download(runId: string, format: ReportFormat) {
+  // A plain navigation lets the browser handle the download with the server's filename.
+  const a = document.createElement('a')
+  a.href = api.reportUrl(runId, format)
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+/** Secondary actions: in the bar on wide screens, under the summary on narrow ones. */
+function RunLinks({ run, onRerun }: { run: RunDetails; onRerun: (run: RunDetails) => void }) {
   return (
-    <div className="report-group" role="group" aria-label="Download report">
-      <Button variant="primary" icon="download" onClick={() => open('Html')}>Report</Button>
-      <Button variant="plain" size="sm" onClick={() => open('Json')}>JSON</Button>
-      <Button variant="plain" size="sm" onClick={() => open('Csv')}>CSV</Button>
-    </div>
+    <>
+      <Button variant="plain" size="sm" onClick={() => onRerun(run)}>Edit &amp; rerun</Button>
+      <Button variant="plain" size="sm" onClick={() => download(run.id, 'Json')} aria-label="Download JSON">JSON</Button>
+      <Button variant="plain" size="sm" onClick={() => download(run.id, 'Csv')} aria-label="Download CSV">CSV</Button>
+    </>
   )
 }
 
 const toneForCode = (c: number) => (c >= 500 ? 'negative' : c >= 400 ? 'warning' : c >= 300 ? 'neutral' : 'positive') as 'negative' | 'warning' | 'neutral' | 'positive'
+const toneText = (t: string) => (t === 'warning' || t === 'negative' ? `tone-text-${t}` : '')
 const splitWords = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2')
 
 /** One unit for the whole latency axis: seconds once it reaches 1 s, otherwise milliseconds. */

@@ -1,140 +1,120 @@
 /*
- * Design tokens. Every color, size, radius and shadow in the app comes from here.
- * Spacing is on a 4/8pt grid; radii are concentric (inner = outer − padding).
+ * Design tokens. Every color, size and radius in the app comes from here.
+ * Light and dark only swap the values; .tile-dark re-scopes them for the chart band.
  */
 :root {
   /* ---------- Color: light ---------- */
-  --canvas: #f3f3f1;            /* page background: warm off-white, never #fff */
-  --surface: #fcfcfb;           /* cards */
-  --fill: #ebebe8;              /* inset fields, segmented track */
-  --fill-hover: #e4e4e1;
-  --fill-strong: #dcdcd8;
+  --canvas: #ffffff;            /* page and cards */
+  --canvas-alt: #f5f5f7;        /* alternating sections, footer */
+  --band: #272729;              /* the dark chart band */
+  --nav: #000000;               /* global nav only */
+  --on-nav: #ffffff;
+  --nav-focus: #2997ff;
+  --nav-negative: #ff7b72;
 
-  --label: #1c1c1e;             /* 15.6:1 on canvas */
-  --label-2: #5c5c61;           /* 6.3:1  secondary text */
-  --label-3: #8a8a8f;           /* 3.2:1  placeholders, axis ticks only */
-  --hairline: rgb(0 0 0 / 0.07);
-  --hairline-strong: rgb(0 0 0 / 0.12);
+  --label: #1d1d1f;             /* 16.8:1 on canvas */
+  --label-2: #333333;           /* 12.6:1 secondary text */
+  --label-3: #6e6e73;           /* 5.1:1 on canvas, 4.6:1 on canvas-alt: placeholders */
+  --fill-strong: #d2d2d7;       /* switch track, unchecked boxes */
+  --fill-hover: rgb(0 0 0 / 0.04);
+  --hairline: #e0e0e0;
+  --field-border: #86868b;      /* 3.6:1, so empty fields are findable */
 
-  --accent: #0064d2;            /* 5.4:1 on surface; white text on it 5.6:1 */
-  --accent-hover: #0058b9;
-  --accent-soft: rgb(0 100 210 / 0.1);
+  --accent: #0066cc;            /* links and selected text, 5.6:1 */
+  --accent-fill: #0066cc;       /* primary pills */
   --on-accent: #ffffff;
+  --focus: #0071e3;
 
-  --positive: #1d7f46;          /* 5.0:1 */
-  --warning: #a35400;           /* 5.1:1 */
+  /* Status is the one exception to the single accent: problems only, never success. */
+  --warning: #a35400;           /* 5.5:1 */
   --negative: #c62828;          /* 5.6:1 */
-  --positive-soft: rgb(29 127 70 / 0.1);
-  --warning-soft: rgb(163 84 0 / 0.1);
-  --negative-soft: rgb(198 40 40 / 0.09);
 
-  --chart-1: var(--accent);     /* p50 / primary series */
-  --chart-2: #5b57d9;           /* p95: indigo, 5.6:1 */
-  --chart-3: #b8610a;           /* p99: amber, the tail stands out, 4.4:1 */
-  --chart-grid: rgb(0 0 0 / 0.06);
+  --chart-main: var(--accent);
+  --chart-ink: var(--label);
+  --chart-quiet: var(--label-3);
 
-  /* Materials */
-  --material: rgb(252 252 251 / 0.72);   /* translucent bars & sheets */
-  --material-blur: saturate(180%) blur(24px);
-  --scrim: rgb(20 20 22 / 0.18);
-
-  /* Depth: hairline + two soft stops, no heavy drop shadows */
-  --shadow-card:
-    0 0 0 0.5px var(--hairline),
-    0 1px 2px rgb(0 0 0 / 0.04),
-    0 8px 24px -12px rgb(0 0 0 / 0.08);
-  --shadow-raised:
-    0 0 0 0.5px var(--hairline-strong),
-    0 2px 4px rgb(0 0 0 / 0.04),
-    0 16px 40px -12px rgb(0 0 0 / 0.16);
-  --shadow-thumb:
-    0 0 0 0.5px rgb(0 0 0 / 0.06),
-    0 1px 2px rgb(0 0 0 / 0.08),
-    0 2px 6px rgb(0 0 0 / 0.06);
-  --focus-ring: 0 0 0 3px rgb(0 100 210 / 0.35);
+  --frost: rgb(245 245 247 / 0.8);
+  --frost-blur: saturate(180%) blur(20px);
+  --scrim: rgb(0 0 0 / 0.4);
 
   /* ---------- Type ---------- */
-  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  --font-text: "SF Pro Text", system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  --font-display: "SF Pro Display", system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
   /* size / line-height / tracking */
-  --t-caption: 11px;   --lh-caption: 16px;  --tr-caption: 0.06em;   /* uppercase labels: relaxed */
-  --t-footnote: 13px;  --lh-footnote: 18px; --tr-footnote: -0.003em;
-  --t-body: 15px;      --lh-body: 22px;     --tr-body: -0.009em;
-  --t-headline: 17px;  --lh-headline: 24px; --tr-headline: -0.016em;
-  --t-title: 22px;     --lh-title: 28px;    --tr-title: -0.022em;
-  --t-large: 32px;     --lh-large: 36px;    --tr-large: -0.028em;
-  --t-hero: 64px;      --lh-hero: 64px;     --tr-hero: -0.045em;    /* headers: tight */
+  --t-metric: 160px;  --lh-metric: 1;     --tr-metric: -0.0375em;
+  --t-hero: 56px;     --lh-hero: 1.07;    --tr-hero: -0.28px;
+  --t-display: 40px;  --lh-display: 1.1;  --tr-display: 0;
+  --t-lead: 28px;     --lh-lead: 1.2;     --tr-lead: 0.196px;
+  --t-tagline: 21px;  --lh-tagline: 1.19; --tr-tagline: 0.231px;
+  --t-body: 17px;     --lh-body: 1.47;    --tr-body: -0.374px;
+  --t-caption: 14px;  --lh-caption: 1.43; --tr-caption: -0.224px;
+  --t-fine: 12px;     --lh-fine: 1.4;     --tr-fine: -0.12px;
 
-  /* ---------- Space (4/8 grid) ---------- */
-  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px; --s-5: 20px;
-  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px; --s-24: 96px;
+  /* ---------- Space ---------- */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 17px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-section: 80px;
 
-  /* ---------- Radius (concentric) ---------- */
-  --r-card: 24px;       /* card, 24px padding */
-  --r-control: 12px;    /* fields & buttons */
-  --r-track: 10px;      /* segmented track (2px padding) */
-  --r-thumb: 8px;       /* segmented thumb = track − 2 */
-  --r-pill: 999px;
+  /* ---------- Radius ---------- */
+  --r-sm: 8px;       /* compact utility */
+  --r-card: 18px;    /* cards, sheet, popover */
+  --r-pill: 9999px;  /* actions, chips, fields */
 
-  --control-h: 44px;    /* minimum touch target */
-  --control-h-sm: 32px; /* visual size; hit area padded to 44 */
-  --content-w: 1080px;
+  --control-h: 44px;
+  --nav-h: 44px;
+  --subnav-h: 52px;
+  --content-w: 980px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Elevation by lightness, not shadow */
-    --canvas: #0e0e10;
-    --surface: #18181b;
-    --fill: #232327;
-    --fill-hover: #2a2a2f;
-    --fill-strong: #313136;
+    --canvas: #1d1d1f;
+    --canvas-alt: #272729;
+    --band: #000000;
 
-    --label: #f2f2f4;           /* 16.9:1 */
-    --label-2: #a3a3aa;         /* 7.6:1 */
-    --label-3: #6c6c74;         /* 3.4:1 */
-    --hairline: rgb(255 255 255 / 0.07);
-    --hairline-strong: rgb(255 255 255 / 0.12);
+    --label: #ffffff;
+    --label-2: #cccccc;         /* 9.3:1 on canvas-alt */
+    --label-3: #a1a1a6;         /* 5.8:1 on canvas-alt */
+    --fill-strong: #56565a;
+    --fill-hover: rgb(255 255 255 / 0.07);
+    --hairline: #424245;
+    --field-border: #7a7a7a;
 
-    --accent: #4d94ff;          /* text on surface 6.2:1 */
-    --accent-hover: #6aa5ff;
-    --accent-soft: rgb(77 148 255 / 0.14);
-    --on-accent: #06142b;       /* dark text on bright fill: 6.9:1 */
+    --accent: #2997ff;          /* 5.0:1 on canvas-alt */
+    --focus: #2997ff;
+    --warning: #ffb340;
+    --negative: #ff7b72;
 
-    --positive: #45c27a;
-    --warning: #e8a03c;
-    --negative: #ff6b6b;
-    --positive-soft: rgb(69 194 122 / 0.14);
-    --warning-soft: rgb(232 160 60 / 0.14);
-    --negative-soft: rgb(255 107 107 / 0.13);
-
-    --chart-2: #8c89ff;
-    --chart-3: #f0a54a;
-    --chart-grid: rgb(255 255 255 / 0.06);
-
-    --material: rgb(24 24 27 / 0.7);
-    --scrim: rgb(0 0 0 / 0.4);
-
-    --shadow-card:
-      inset 0 0.5px 0 rgb(255 255 255 / 0.06),
-      0 0 0 0.5px var(--hairline);
-    --shadow-raised:
-      inset 0 0.5px 0 rgb(255 255 255 / 0.08),
-      0 0 0 0.5px var(--hairline-strong),
-      0 24px 48px -12px rgb(0 0 0 / 0.6);
-    --shadow-thumb:
-      inset 0 0.5px 0 rgb(255 255 255 / 0.1),
-      0 1px 3px rgb(0 0 0 / 0.4);
-    --focus-ring: 0 0 0 3px rgb(77 148 255 / 0.45);
+    --frost: rgb(39 39 41 / 0.8);
+    --scrim: rgb(0 0 0 / 0.6);
   }
+}
+
+/* The chart band is dark in both themes, so its contents use the on-dark values. */
+.tile-dark {
+  --canvas: var(--band);
+  --label: #ffffff;
+  --label-2: #cccccc;
+  --label-3: #a1a1a6;
+  --hairline: rgb(255 255 255 / 0.16);
+  --accent: #2997ff;
+  --focus: #2997ff;
+  --warning: #ffb340;
+  --negative: #ff7b72;
+  --chart-main: #2997ff;
+  --chart-ink: #ffffff;
+  --chart-quiet: #a1a1a6;
+  --frost: rgb(66 66 69 / 0.8);
+}
+
+@media (max-width: 1068px) {
+  :root { --t-hero: 40px; --t-display: 34px; --t-lead: 24px; }
 }
 
 @media (max-width: 640px) {
   :root {
-    --t-body: 16px;   /* stops iOS zooming into inputs */
-    --t-hero: 48px;  --lh-hero: 52px;
-    --r-card: 20px;
+    --t-metric: 104px; --t-hero: 34px; --t-display: 28px; --t-lead: 21px;
+    --s-section: 48px;
   }
 }

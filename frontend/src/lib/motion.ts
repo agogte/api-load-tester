@@ -17,5 +17,5 @@ export const press: Transition = { type: 'spring', stiffness: 760, damping: 44, 
 /** Critically damped (ζ = 1). Numbers and progress: no bounce past the true value. */
 export const exact: Transition = { type: 'spring', stiffness: 300, damping: 35, mass: 1 }
 
-/** Pressed scale for buttons. Small enough to feel physical, not cartoonish. */
-export const PRESSED_SCALE = 0.97
+/** Pressed scale for every button. */
+export const PRESSED_SCALE = 0.95
