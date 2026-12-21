@@ -229,10 +229,13 @@ A load tester can easily be pointed at other people's servers, so there are guar
 
 **Why:**
 - **The UI is small:** two views (editor and run) plus a history sheet. A component library would bring more weight and visual opinion than it saves. Around 15 hand-written primitives (`Button`, `Segmented`, `Field`, `Sheet`, `Popover`, …) cover everything.
-- **Design tokens as CSS variables** give light and dark mode by swapping one block of values. [frontend/DESIGN_SYSTEM.md](frontend/DESIGN_SYSTEM.md) lists every color with its contrast ratio, the type scale, the 4/8 px spacing grid, concentric radii (card 24 → control 12 → thumb 8) and the spring table.
+- **Design tokens as CSS variables** give light and dark mode by swapping one block of values. [frontend/DESIGN_SYSTEM.md](frontend/DESIGN_SYSTEM.md) lists every color with its contrast ratio, the type scale, spacing, radii and the spring table.
 - **Springs, not timed transitions.** Every animation is a spring (critically damped or close to it, settling within about 300 ms), so it can be interrupted and retargeted mid-flight. The history sheet follows the pointer and dismisses on a fast flick or a drag past 40% of its width. `prefers-reduced-motion` swaps movement for fades.
-- **One dominant element per screen:** the request card in the editor, the achieved-rate number on the run view. Everything else is quieter type, not more boxes.
-- **Charts are hand-drawn SVG** (monotone cubic paths, rounded axis maxima, a hover crosshair). A chart library would be larger than the rest of the app. Each axis keeps one unit, so latency switches every tick to seconds once the axis reaches 1 s rather than mixing `750` and `1.5 s`.
+- **Full-width sections instead of cards on a page.** White, light gray and near-black bands follow each other, and the color change is the divider. The charts always sit on the dark band, in both themes, so they are the one part of the results that stands apart.
+- **One dominant element per screen:** the headline and URL in the editor, the achieved rate at 160 px on the results.
+- **One accent color, plus status.** Blue marks anything you can click and the main chart line. Red and amber appear only for failures and warnings, and success stays neutral, so a problem is the only thing on the page with its own color.
+- **The main action never scrolls away.** A sticky bar holds **Start test**, **Stop** or **Report**. Because Start can be pressed far from the field that blocks it, a rejected test scrolls to the first error or to the external-target confirmation.
+- **Charts are hand-drawn SVG** (monotone cubic paths, rounded axis maxima, a hover crosshair). Each line is named at its right end instead of in a legend. A chart library would be larger than the rest of the app. Each axis keeps one unit, so latency switches every tick to seconds once the axis reaches 1 s rather than mixing `750` and `1.5 s`.
 
 **Live data:** the run view subscribes to SignalR `Snapshot` events and also polls `GET /api/runs/{id}/timeseries` every second, merging both by second. The socket gives low latency; polling covers a dropped connection or a proxy that blocks WebSockets, with no reconnection logic needed in the UI.
 
@@ -240,7 +243,7 @@ A load tester can easily be pointed at other people's servers, so there are guar
 
 **API address:** baked in at build time through `VITE_API_URL`. An empty value means "same origin", which is what Docker Compose uses. When it's unset the UI points at `http://localhost:5080`, and the address can be changed at runtime from the header. Vite builds with `base: './'`, so the same `dist/` works from any sub-path, including GitHub Pages.
 
-**Given up:** there's no client-side router, global store or form library. With two views and one form, React state and a few hooks are enough.
+**Given up:** density. The roomy layout needs more scrolling than a compact dashboard would. There's also no client-side router, global store or form library. With two views and one form, React state and a few hooks are enough.
 
 ---
 

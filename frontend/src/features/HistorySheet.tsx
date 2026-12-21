@@ -10,6 +10,8 @@ import { snappy } from '../lib/motion'
 const tone = (s: RunStatus) =>
   s === 'Completed' ? 'positive' : s === 'Failed' ? 'negative' : s === 'Cancelled' ? 'neutral' : s === 'Stopping' ? 'warning' : 'live'
 
+const rateTone = (percent: number) => (percent >= 99 ? '' : percent >= 95 ? 'tone-text-warning' : 'tone-text-negative')
+
 export function HistorySheet({ open, onClose, onOpenRun, currentRunId }: {
   open: boolean
   onClose: () => void
@@ -52,7 +54,7 @@ export function HistorySheet({ open, onClose, onOpenRun, currentRunId }: {
                 onClick={() => { onOpenRun(r.id); onClose() }}
               >
                 <span className="history-main">
-                  <span className="history-name"><StatusDot tone={tone(r.status)} />{r.name}</span>
+                  <span className="history-name"><StatusDot tone={tone(r.status)} /><span className="history-name-text">{r.name}</span><span className="sr-only">({r.status})</span></span>
                   <span className="history-target mono">{r.method} {shortUrl(r.url)}</span>
                   <span className="history-meta num">
                     {fmtRelative(r.startedAt)} · {fmtInt(r.ratePerSecond)} req/s · {fmtDuration(r.durationSeconds)}
@@ -60,7 +62,7 @@ export function HistorySheet({ open, onClose, onOpenRun, currentRunId }: {
                 </span>
                 <span className="history-stats num">
                   {r.p95Ms != null && <span><span className="dim">p95</span> {fmtMs(r.p95Ms)}</span>}
-                  {r.successRatePercent != null && <span><span className="dim">ok</span> {fmtPercent(r.successRatePercent)}%</span>}
+                  {r.successRatePercent != null && <span className={rateTone(r.successRatePercent)}><span className="dim">ok</span> {fmtPercent(r.successRatePercent)}%</span>}
                 </span>
                 <Icon name="chevronRight" size={16} className="history-chevron" />
               </button>
@@ -75,7 +77,8 @@ export function HistorySheet({ open, onClose, onOpenRun, currentRunId }: {
 function shortUrl(url: string) {
   try {
     const u = new URL(url)
-    return `${u.host}${u.pathname === '/' ? '' : u.pathname}`
+    // Show {{placeholders}} as typed, not percent-encoded.
+    return `${u.host}${u.pathname === '/' ? '' : decodeURI(u.pathname)}`
   } catch {
     return url
   }

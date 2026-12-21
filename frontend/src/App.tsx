@@ -11,6 +11,7 @@ import { ApiError, api, getApiBase, type FieldErrors } from './lib/api'
 import { cleanRows, unmask, useDraft } from './lib/draft'
 import { useBackendHealth } from './lib/live'
 import type { PreviewResponse, RequestSpec, RunDetails } from './lib/types'
+import { expectedRequests, fmtDuration, fmtInt } from './lib/format'
 import { smooth } from './lib/motion'
 
 const RUN_PARAM = 'run'
@@ -24,6 +25,14 @@ function writeRunToUrl(id: string | null) {
   if (id) url.searchParams.set(RUN_PARAM, id)
   else url.searchParams.delete(RUN_PARAM)
   history.pushState(null, '', url)
+}
+
+/** Start stays in reach while scrolled, so bring whatever blocked it into view. */
+function revealProblem() {
+  setTimeout(() => document.querySelector('.has-error, .ack')?.scrollIntoView({
+    block: 'center',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  }), 250) // after the tab holding the error has switched in
 }
 
 /** The request as the API expects it: no empty trailing rows. */
@@ -84,6 +93,7 @@ export default function App() {
   }
 
   const handleError = (e: unknown) => {
+    revealProblem()
     if (e instanceof ApiError) {
       if (e.fieldErrors.acknowledgeExternalTarget) {
         setNeedsAck(true)
@@ -142,20 +152,22 @@ export default function App() {
     openRun(null)
   }
 
+  const startDisabled = online === false || (needsAck && !ack)
+  const total = expectedRequests(draft.load.ratePerSecond, draft.load.durationSeconds, draft.load.rampUpSeconds)
+
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="topbar-inner">
+      <header className="gnav">
+        <div className="wrap gnav-inner">
           <button type="button" className="wordmark" onClick={() => openRun(null)} aria-label="Load Tester, back to editor">
-            <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-              <rect width="32" height="32" rx="8" fill="var(--label)" />
-              <path d="M7 21.5c2.5 0 3.2-11 5.8-11s3 7 5.4 7 2.7-4 6.8-4" fill="none" stroke="var(--canvas)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M4 22.5c3.2 0 4-13 7.4-13s3.8 8.3 7 8.3 3.5-4.8 9.6-4.8" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span>Load Tester</span>
           </button>
-          <div className="topbar-actions">
+          <div className="gnav-actions">
             <BackendControl online={online} onChange={setApiBaseState} />
-            <Button variant="plain" size="sm" icon="clock" onClick={() => setHistoryOpen(true)}>History</Button>
+            <button type="button" className="gnav-link" onClick={() => setHistoryOpen(true)}>History</button>
           </div>
         </div>
       </header>
@@ -163,39 +175,52 @@ export default function App() {
       <main className="content">
         <AnimatePresence mode="wait" initial={false}>
           {runId ? (
-            <motion.div key={`run-${runId}`} exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}>
+            <motion.div key={`run-${runId}`} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
               <RunView runId={runId} onBack={() => openRun(null)} onRerun={rerun} onError={setToast} />
             </motion.div>
           ) : (
             <motion.div
               key="editor"
-              className="editor"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
               transition={smooth}
             >
-              <div className="intro">
-                <h1 className="page-title">New load test</h1>
-                <p className="page-subtitle">Describe a request, choose how hard to push, and watch it live.</p>
+              <div className="subnav">
+                <div className="wrap subnav-inner">
+                  <span className="subnav-title" aria-hidden="true">New load test</span>
+                  <span className="subnav-note num">
+                    {online === false ? 'Backend not reachable' : `${fmtInt(total)} requests over ${fmtDuration(draft.load.durationSeconds)}`}
+                  </span>
+                  <Button variant="primary" size="sm" onClick={start} busy={starting} disabled={startDisabled}>Start test</Button>
+                </div>
               </div>
 
-              <RequestCard
-                request={draft.request}
-                onChange={request => {
-                  // A new target needs a fresh external-host acknowledgement.
-                  if (request.url !== draft.request.url) { setNeedsAck(false); setAck(false) }
-                  clearErrorsFor(draft.request, request, 'request')
-                  setDraft(d => ({ ...d, request }))
-                }}
-                errors={errors}
-                onPreview={sendPreview}
-                previewBusy={previewBusy}
-              />
+              <section className="tile">
+                <div className="wrap">
+                  <div className="head">
+                    <h1 className="hero-title">New load test</h1>
+                    <p className="lead">Describe a request, choose how hard to push, and watch it live.</p>
+                  </div>
 
-              <AnimatePresence initial={false}>
-                {preview && <PreviewPanel key="preview" preview={preview} onClose={() => setPreview(null)} />}
-              </AnimatePresence>
+                  <RequestCard
+                    request={draft.request}
+                    onChange={request => {
+                      // A new target needs a fresh external-host acknowledgement.
+                      if (request.url !== draft.request.url) { setNeedsAck(false); setAck(false) }
+                      clearErrorsFor(draft.request, request, 'request')
+                      setDraft(d => ({ ...d, request }))
+                    }}
+                    errors={errors}
+                    onPreview={sendPreview}
+                    previewBusy={previewBusy}
+                  />
+
+                  <AnimatePresence initial={false}>
+                    {preview && <PreviewPanel key="preview" preview={preview} onClose={() => setPreview(null)} />}
+                  </AnimatePresence>
+                </div>
+              </section>
 
               <LoadCard
                 load={draft.load}
@@ -203,17 +228,22 @@ export default function App() {
                 name={draft.name}
                 onNameChange={name => setDraft(d => ({ ...d, name }))}
                 errors={errors}
+                total={total}
                 onStart={start}
                 starting={starting}
                 needsAck={needsAck}
                 ack={ack}
                 onAckChange={setAck}
-                disabled={online === false}
+                disabled={startDisabled}
               />
             </motion.div>
           )}
         </AnimatePresence>
       </main>
+
+      <footer className="footer">
+        <p className="wrap">Only load test systems you own or are authorized to test.</p>
+      </footer>
 
       <HistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)} onOpenRun={openRun} currentRunId={runId} />
       <Toast message={toast} onDismiss={dismissToast} />

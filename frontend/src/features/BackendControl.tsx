@@ -18,15 +18,15 @@ export function BackendControl({ online, onChange }: { online: boolean | null; o
     <div className="backend">
       <button
         type="button"
-        className="backend-pill"
+        className="gnav-link"
         data-popover-trigger
         aria-expanded={open}
         aria-haspopup="dialog"
+        aria-label={`Backend ${host}, ${online ? 'connected' : online === false ? 'not reachable' : 'checking'}`}
         onClick={() => { setValue(getApiBase()); setOpen(o => !o) }}
       >
         <StatusDot tone={online === null ? 'neutral' : online ? 'positive' : 'negative'} />
-        <span className="backend-host mono">{host}</span>
-        <span className="sr-only">{online ? 'connected' : online === false ? 'not reachable' : 'checking'}</span>
+        <span className="backend-label">{host} {online ? 'connected' : online === false ? 'not reachable' : 'checking'}</span>
       </button>
 
       <Popover open={open} onClose={() => setOpen(false)}>

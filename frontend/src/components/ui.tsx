@@ -15,14 +15,14 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onDrag' | 'onD
   busy?: boolean
 }
 
-/** Scales down on pointer-down (instant), commits on release, springs back with a hint of overshoot. */
+/** Pills: filled for the main action, outlined for the second, bare text for the rest. */
 export function Button({ variant = 'secondary', size = 'md', icon, busy, children, className = '', disabled, ...rest }: ButtonProps) {
   return (
     <motion.button
       {...rest}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={`btn btn-${variant} btn-${size} ${className}`}
+      className={`btn btn-${variant} btn-${size} ${children ? '' : 'btn-icon'} ${className}`}
       whileTap={disabled || busy ? undefined : { scale: PRESSED_SCALE }}
       transition={press}
     >
@@ -166,7 +166,7 @@ export function NumberInput({
   }
 
   return (
-    <div className={`input input-number ${invalid ? 'is-invalid' : ''}`}>
+    <div className={`input input-number ${invalid ? 'is-invalid' : ''}`} onClick={e => e.currentTarget.querySelector('input')?.focus()}>
       <input
         id={id}
         aria-label={ariaLabel}
@@ -271,7 +271,7 @@ export function Disclosure({ title, children, defaultOpen = false }: { title: st
 
 /* ---------------------------------------------------------------- Popover */
 
-export function Popover({ open, onClose, children, align = 'end' }: { open: boolean; onClose: () => void; children: ReactNode; align?: 'start' | 'end' }) {
+export function Popover({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -294,7 +294,7 @@ export function Popover({ open, onClose, children, align = 'end' }: { open: bool
       {open && (
         <motion.div
           ref={ref}
-          className={`popover popover-${align}`}
+          className="popover"
           role="dialog"
           initial={{ opacity: 0, scale: 0.96, y: -4 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
